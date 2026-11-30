@@ -68,7 +68,7 @@ Developer Experience (DX), DevOps, Software Development, AI / LLM Workflows, CI/
 - [Security Policy](https://guilhermevigneron.dev/.well-known/security.txt): RFC 9116 vulnerability disclosure policy
 
 ## Contact
-- Email: email@gvo.simplelogin.com
+- Email: contact@guilhermevigneron.dev
 - [LinkedIn](https://www.linkedin.com/in/guilherme-vigneron-de-oliveira)
 - [GitHub](https://github.com/guilhermevigneron)
 - [Website](https://guilhermevigneron.dev/)

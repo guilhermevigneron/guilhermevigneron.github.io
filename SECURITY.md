@@ -4,7 +4,7 @@
 
 If you discover a security vulnerability on `guilhermevigneron.dev` or within this repository, please report it responsibly via email:
 
-- **Contact:** [email@gvo.simplelogin.com](mailto:email@gvo.simplelogin.com)
+- **Contact:** [contact@guilhermevigneron.dev](mailto:contact@guilhermevigneron.dev)
 - **Preferred Languages:** English (`en`), Portuguese (`pt`)
 - **Machine-Readable Policy:** [https://guilhermevigneron.dev/.well-known/security.txt](https://guilhermevigneron.dev/.well-known/security.txt)
 
