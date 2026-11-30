@@ -3,6 +3,7 @@ import path from 'node:path';
 import { escapeHtml, renderSubpageLayout } from './lib/html.mjs';
 import { readJson, readJsonIfExists, resolveBuildYear } from './lib/io.mjs';
 import { estimateReadingTime, parseFrontmatter, renderMarkdown } from './lib/markdown.mjs';
+import { inspectPostTimestamp } from './lib/opentimestamps.mjs';
 import { isEntrypoint, ROOT, resolveRootPaths } from './lib/paths.mjs';
 import { getSiteEndpoints } from './lib/site-config.mjs';
 import { minifyHtml } from './minify-html.mjs';
@@ -48,9 +49,15 @@ export function loadBlogPosts(rootDir = ROOT) {
 
   const posts = [];
   for (const file of files) {
-    const raw = fs.readFileSync(path.join(blogDir, file), 'utf8');
+    const mdPath = path.join(blogDir, file);
+    const rawBuffer = fs.readFileSync(mdPath);
+    const raw = rawBuffer.toString('utf8');
     const { data, content } = parseFrontmatter(raw);
     if (data.draft === true) continue;
+
+    const otsPath = `${mdPath}.ots`;
+    const otsRaw = fs.existsSync(otsPath) ? fs.readFileSync(otsPath) : null;
+    const timestamp = inspectPostTimestamp(rawBuffer, otsRaw);
 
     const slug = deriveSlug(file, data.slug);
     const date = String(data.date || '').slice(0, 10);
@@ -62,6 +69,7 @@ export function loadBlogPosts(rootDir = ROOT) {
 
     posts.push({
       slug,
+      sourceFile: file,
       title,
       date,
       formattedDate: formatPostDate(date),
@@ -69,6 +77,9 @@ export function loadBlogPosts(rootDir = ROOT) {
       tags,
       readingMinutes,
       bodyHtml,
+      rawBuffer,
+      otsBuffer: timestamp.hasProof ? otsRaw : null,
+      timestamp,
     });
   }
 
@@ -190,7 +201,44 @@ export function buildBlogPages({
   fs.writeFileSync(path.join(blogOutDir, 'index.html'), minifyHtml(indexHtml), 'utf8');
 
   for (const post of posts) {
-    const postUrl = `${endpoints.baseUrl}${endpoints.blogPath}${post.slug}/`;
+    const postPath = `${endpoints.blogPath}${post.slug}/`;
+    const postUrl = `${endpoints.baseUrl}${postPath}`;
+    const sourceHref = `${postPath}source.md`;
+    const otsHref = `${postPath}source.md.ots`;
+    const waybackHref = `https://web.archive.org/web/*/${postUrl}`;
+    const shortHash = post.timestamp.sha256.slice(0, 12);
+    const proofStatusText = post.timestamp.hasProof
+      ? post.timestamp.status === 'confirmed' && post.timestamp.bitcoinBlock !== null
+        ? `Anchored in Bitcoin block #${post.timestamp.bitcoinBlock}`
+        : post.timestamp.status === 'pending'
+          ? 'OpenTimestamps proof pending Bitcoin confirmation'
+          : 'OpenTimestamps proof attached'
+      : 'Cryptographic SHA-256 fingerprint';
+
+    const proofLinks = [
+      `<a href="${escapeHtml(sourceHref)}" download="${escapeHtml(post.slug)}.md">Raw Markdown (.md)</a>`,
+    ];
+    if (post.otsBuffer) {
+      proofLinks.push(
+        `<a href="${escapeHtml(otsHref)}" download="${escapeHtml(post.slug)}.md.ots">Timestamp Proof (.ots)</a>`,
+        `<a href="https://opentimestamps.org/" target="_blank" rel="noopener noreferrer">Verify on OpenTimestamps</a>`
+      );
+    }
+    proofLinks.push(
+      `<a href="${escapeHtml(waybackHref)}" target="_blank" rel="noopener noreferrer">Wayback Archive</a>`
+    );
+
+    const proofFooterHtml = `<footer class="blog-proof" aria-label="Content verification">
+                    <p class="blog-proof-meta">
+                        <span>${escapeHtml(proofStatusText)}</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span>SHA-256: <code class="blog-proof-hash" title="${escapeHtml(post.timestamp.sha256)}" data-sha256="${escapeHtml(post.timestamp.sha256)}">${escapeHtml(shortHash)}</code></span>
+                    </p>
+                    <p class="blog-proof-links">
+                        ${proofLinks.join('\n                        <span aria-hidden="true">&middot;</span>\n                        ')}
+                    </p>
+                </footer>`;
+
     const tagsHtml = post.tags.length
       ? `<ul class="blog-tags">${post.tags.map((t) => `<li class="blog-tag">${escapeHtml(t)}</li>`).join('')}</ul>`
       : '';
@@ -208,6 +256,7 @@ export function buildBlogPages({
                 <div class="prose">
                     ${post.bodyHtml}
                 </div>
+                ${proofFooterHtml}
             </article>`;
 
     const fullTitle = `${post.title} - ${ownerName}`;
@@ -239,6 +288,10 @@ export function buildBlogPages({
     const postDir = path.join(blogOutDir, post.slug);
     fs.mkdirSync(postDir, { recursive: true });
     fs.writeFileSync(path.join(postDir, 'index.html'), minifyHtml(postHtml), 'utf8');
+    fs.writeFileSync(path.join(postDir, 'source.md'), post.rawBuffer);
+    if (post.otsBuffer) {
+      fs.writeFileSync(path.join(postDir, 'source.md.ots'), post.otsBuffer);
+    }
   }
 
   const feedPath = path.join(resolvedSiteDir, endpoints.feedPath.replace(/^\/+/, ''));

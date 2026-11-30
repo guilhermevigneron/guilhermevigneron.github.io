@@ -15,6 +15,8 @@
     "build:arch": "node scripts/generate-architecture.mjs",
     "build:quality": "node scripts/generate-quality-report.mjs",
     "build": "node scripts/build.mjs",
+    "blog:timestamp": "node scripts/timestamp-blog.mjs",
+    "blog:archive": "node scripts/archive-blog.mjs",
     "serve": "node scripts/serve.mjs",
     "test:unit": "node scripts/run-gate.mjs unit",
     "test:sync": "node scripts/validate-sync.mjs",

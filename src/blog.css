@@ -130,3 +130,37 @@
   border: 0;
   border-top: 1px solid var(--rule);
 }
+
+.blog-proof {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+
+.blog-proof-meta,
+.blog-proof-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.blog-proof-hash {
+  font-size: 0.75rem;
+  color: var(--body);
+}
+
+.blog-proof-links a {
+  color: var(--body);
+  text-decoration: underline;
+}
+
+.blog-proof-links a:hover,
+.blog-proof-links a:active {
+  color: var(--ink);
+}

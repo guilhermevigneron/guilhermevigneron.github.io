@@ -1370,6 +1370,21 @@ describe('Machine-Readable Endpoints, Security Policy & 404 Page', () => {
     cy.contains('a', 'Building a Zero-Dependency Static Portfolio').click();
     cy.url().should('include', '/blog/building-a-zero-dependency-portfolio/');
     cy.contains('h1', 'Building a Zero-Dependency Static Portfolio').should('be.visible');
+    cy.get('.blog-proof').should('be.visible');
+    cy.get('.blog-proof code[data-sha256]')
+      .invoke('attr', 'data-sha256')
+      .should('match', /^[a-f0-9]{64}$/);
+    cy.get('.blog-proof a[href$="/source.md"]').should('be.visible');
+    cy.get('.blog-proof a[href^="https://web.archive.org/web/*/"]').should(
+      'have.attr',
+      'rel',
+      'noopener noreferrer'
+    );
+
+    cy.request('/blog/building-a-zero-dependency-portfolio/source.md').then((res) => {
+      expect(res.status).to.eq(200);
+      expect(res.body).to.include('title: Building a Zero-Dependency Static Portfolio');
+    });
 
     cy.request('/feed.xml').then((res) => {
       expect(res.status).to.eq(200);

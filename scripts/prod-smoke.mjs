@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isEntrypoint, ROOT } from './lib/paths.mjs';
@@ -300,7 +301,8 @@ function listPublishedBlogPosts(rootDir) {
     .readdirSync(blogDir)
     .filter((f) => f.endsWith('.md'))
     .sort()) {
-    const raw = fs.readFileSync(path.join(blogDir, file), 'utf8').replace(/\r\n/g, '\n');
+    const rawBuffer = fs.readFileSync(path.join(blogDir, file));
+    const raw = rawBuffer.toString('utf8').replace(/\r\n/g, '\n');
     const fmMatch = raw.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
     const fm = fmMatch ? fmMatch[1] : '';
     if (/^draft:\s*true\s*$/m.test(fm)) continue;
@@ -317,7 +319,9 @@ function listPublishedBlogPosts(rootDir) {
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'post';
-    posts.push({ slug, title: readField('title') || slug });
+    const sha256 = crypto.createHash('sha256').update(rawBuffer).digest('hex');
+    const hasOts = fs.existsSync(path.join(blogDir, `${file}.ots`));
+    posts.push({ slug, title: readField('title') || slug, sha256, hasOts });
   }
   return posts;
 }
@@ -626,6 +630,20 @@ export async function runSmokeTests({
     await verifySubpageHtml(client, '/blog/', 'Blog');
     for (const post of blogPosts) {
       await verifySubpageHtml(client, `/blog/${post.slug}/`, post.title);
+      const { buf: sourceBuf } = await fetchCheckedAsset(
+        `/blog/${post.slug}/source.md`,
+        'text/',
+        10
+      );
+      const servedSha256 = crypto.createHash('sha256').update(sourceBuf).digest('hex');
+      assert.strictEqual(
+        servedSha256,
+        post.sha256,
+        `/blog/${post.slug}/source.md SHA-256 mismatch`
+      );
+      if (post.hasOts) {
+        await fetchCheckedAsset(`/blog/${post.slug}/source.md.ots`, 'application/', 32);
+      }
     }
 
     const { buf: feedBuf } = await fetchCheckedAsset('/feed.xml', 'xml', 100);

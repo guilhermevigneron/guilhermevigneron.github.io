@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import zlib from 'node:zlib';
 import * as esbuild from 'esbuild';
 import { HtmlValidate } from 'html-validate';
+import { archiveBlogPosts, buildWaybackSaveUrl } from '../scripts/archive-blog.mjs';
 import {
   attachRouteInterceptor,
   BUDGETS,
@@ -60,6 +61,12 @@ import {
   writeReportJson,
 } from '../scripts/lib/io.mjs';
 import { estimateReadingTime, parseFrontmatter, renderMarkdown } from '../scripts/lib/markdown.mjs';
+import {
+  inspectPostTimestamp,
+  OTS_HEADER_MAGIC,
+  parseOtsProof,
+  sha256Hex,
+} from '../scripts/lib/opentimestamps.mjs';
 import { ROOT } from '../scripts/lib/paths.mjs';
 import {
   countPdfPages,
@@ -105,6 +112,7 @@ import {
   syncSecurityTxt,
 } from '../scripts/sync-resume.mjs';
 import { resolveBrowser } from '../scripts/test-e2e.mjs';
+import { timestampBlogPosts } from '../scripts/timestamp-blog.mjs';
 import {
   stripNonContentBlocks,
   validateAllFromRoot,
@@ -1747,8 +1755,241 @@ Read [the docs](https://example.com) and \`code()\`.
       assert.ok(indexHtml.includes('Published Post'));
       assert.ok(!indexHtml.includes('Draft Post'));
       assert.ok(postHtml.includes('<p>Hello blog.</p>'));
+      assert.ok(postHtml.includes('class="blog-proof"'));
+      assert.ok(postHtml.includes('/blog/published/source.md'));
+      assert.ok(
+        fs.existsSync(path.join(siteDir, 'blog', 'published', 'source.md')),
+        'source.md should be emitted alongside post'
+      );
       assert.ok(feedXml.includes('<rss version="2.0"'));
       assert.ok(feedXml.includes('Published Post'));
+    });
+  });
+
+  it('parses OpenTimestamps proofs, verifies post hashes, stamps/upgrades posts, and archives via Wayback', async () => {
+    const encodeVarUint = (n) => {
+      const bytes = [];
+      let v = n;
+      while (true) {
+        let byte = v & 0x7f;
+        v = Math.floor(v / 128);
+        if (v > 0) byte |= 0x80;
+        bytes.push(byte);
+        if (v === 0) break;
+      }
+      return Buffer.from(bytes);
+    };
+    const encodeVarBytes = (buf) => Buffer.concat([encodeVarUint(buf.length), buf]);
+    const buildOts = (digestHex, body, { version = 1, hashOp = 0x08 } = {}) =>
+      Buffer.concat([
+        OTS_HEADER_MAGIC,
+        encodeVarUint(version),
+        Buffer.from([hashOp]),
+        Buffer.from(digestHex, 'hex'),
+        body,
+      ]);
+    const pendingAttestation = (uri) => {
+      const payload = encodeVarBytes(Buffer.from(uri, 'utf8'));
+      return Buffer.concat([
+        Buffer.from([0x00]),
+        Buffer.from('83dfe30d2ef90c8e', 'hex'),
+        encodeVarBytes(payload),
+      ]);
+    };
+    const bitcoinAttestation = (height) => {
+      const payload = encodeVarUint(height);
+      return Buffer.concat([
+        Buffer.from([0x00]),
+        Buffer.from('0588960d73d71901', 'hex'),
+        encodeVarBytes(payload),
+      ]);
+    };
+    const unknownAttestation = () =>
+      Buffer.concat([
+        Buffer.from([0x00]),
+        Buffer.from('0102030405060708', 'hex'),
+        encodeVarBytes(Buffer.from([0x42])),
+      ]);
+
+    const mdContent = '---\ntitle: Proof Post\ndate: 2026-11-20\n---\n\nImmutable text.\n';
+    const mdBuf = Buffer.from(mdContent, 'utf8');
+    const digest = sha256Hex(mdBuf);
+    assert.equal(sha256Hex(mdContent), digest);
+
+    // Fork with append + sha256 -> bitcoin block, and prepend -> pending calendar, plus unknown
+    const confirmedBody = Buffer.concat([
+      Buffer.from([0xff, 0xf0]),
+      encodeVarBytes(Buffer.from([0xaa, 0xbb])),
+      Buffer.from([0x08]),
+      bitcoinAttestation(872345),
+      Buffer.from([0xff, 0xf1]),
+      encodeVarBytes(Buffer.from([0xcc])),
+      pendingAttestation('https://a.pool.opentimestamps.org'),
+      unknownAttestation(),
+    ]);
+    const confirmedOts = buildOts(digest, confirmedBody);
+    const parsedConfirmed = parseOtsProof(confirmedOts);
+    assert.equal(parsedConfirmed.valid, true);
+    assert.equal(parsedConfirmed.status, 'confirmed');
+    assert.deepEqual(parsedConfirmed.bitcoinBlocks, [872345]);
+    assert.deepEqual(parsedConfirmed.pendingCalendars, ['https://a.pool.opentimestamps.org']);
+
+    const pendingOts = buildOts(digest, pendingAttestation('https://b.pool.opentimestamps.org'));
+    const parsedPending = parseOtsProof(pendingOts);
+    assert.equal(parsedPending.valid, true);
+    assert.equal(parsedPending.status, 'pending');
+
+    const unknownOts = buildOts(digest, unknownAttestation());
+    assert.equal(parseOtsProof(unknownOts).status, 'unknown');
+
+    // Error & edge cases
+    assert.equal(parseOtsProof(Buffer.from('short')).valid, false);
+    assert.equal(parseOtsProof(Buffer.alloc(64)).valid, false);
+    assert.equal(
+      parseOtsProof(buildOts(digest, pendingAttestation('https://a'), { version: 2 })).valid,
+      false
+    );
+    assert.equal(
+      parseOtsProof(buildOts(digest, pendingAttestation('https://a'), { hashOp: 0x99 })).valid,
+      false
+    );
+    assert.equal(parseOtsProof(buildOts(digest, Buffer.from([0x99]))).valid, false);
+    assert.equal(parseOtsProof(buildOts(digest, Buffer.alloc(0))).valid, false);
+
+    // inspectPostTimestamp statuses
+    assert.equal(inspectPostTimestamp(mdBuf, null).status, 'unverified');
+    assert.equal(inspectPostTimestamp(mdBuf, confirmedOts).bitcoinBlock, 872345);
+    assert.equal(inspectPostTimestamp(mdBuf, pendingOts).status, 'pending');
+    assert.equal(inspectPostTimestamp(Buffer.from('edited'), confirmedOts).status, 'mismatch');
+    assert.equal(inspectPostTimestamp(mdBuf, Buffer.from('bad')).status, 'mismatch');
+    const sha1Ots = buildOts('a'.repeat(40), pendingAttestation('https://a'), { hashOp: 0x02 });
+    assert.equal(inspectPostTimestamp(mdBuf, sha1Ots).status, 'mismatch');
+
+    // End-to-end blog build + timestampBlogPosts + archiveBlogPosts in temp workspace
+    await withTempDir('blog-ots-', async (tmpDir) => {
+      const blogDir = path.join(tmpDir, 'content', 'blog');
+      const siteDir = path.join(tmpDir, '_site');
+      const reportsDir = path.join(tmpDir, '.ci-reports');
+      fs.mkdirSync(blogDir, { recursive: true });
+      fs.mkdirSync(siteDir, { recursive: true });
+      fs.mkdirSync(reportsDir, { recursive: true });
+
+      const confirmedPath = path.join(blogDir, '2026-11-20-confirmed.md');
+      const pendingPath = path.join(blogDir, '2026-11-21-pending.md');
+      const editedPath = path.join(blogDir, '2026-11-22-edited.md');
+      const draftPath = path.join(blogDir, '2026-11-23-draft.md');
+
+      const pendingMd = '---\ntitle: Pending Post\ndate: 2026-11-21\n---\n\nPending body.\n';
+      const editedMd = '---\ntitle: Edited Post\ndate: 2026-11-22\n---\n\nEdited body.\n';
+      const draftMd = '---\ntitle: Draft\ndate: 2026-11-23\ndraft: true\n---\n\nDraft.\n';
+
+      fs.writeFileSync(confirmedPath, mdBuf);
+      fs.writeFileSync(`${confirmedPath}.ots`, confirmedOts);
+      fs.writeFileSync(pendingPath, pendingMd, 'utf8');
+      fs.writeFileSync(
+        `${pendingPath}.ots`,
+        buildOts(sha256Hex(pendingMd), pendingAttestation('https://a.pool.opentimestamps.org'))
+      );
+      fs.writeFileSync(editedPath, editedMd, 'utf8');
+      fs.writeFileSync(`${editedPath}.ots`, confirmedOts); // stale digest -> mismatch
+      fs.writeFileSync(draftPath, draftMd, 'utf8');
+
+      buildBlogPages({ rootDir: tmpDir, siteDir, reportsDir, resume });
+      const confirmedHtml = fs.readFileSync(
+        path.join(siteDir, 'blog', 'confirmed', 'index.html'),
+        'utf8'
+      );
+      const pendingHtml = fs.readFileSync(
+        path.join(siteDir, 'blog', 'pending', 'index.html'),
+        'utf8'
+      );
+      const editedHtml = fs.readFileSync(
+        path.join(siteDir, 'blog', 'edited', 'index.html'),
+        'utf8'
+      );
+
+      assert.ok(confirmedHtml.includes('Bitcoin block #872345'));
+      assert.ok(confirmedHtml.includes('/blog/confirmed/source.md.ots'));
+      assert.ok(fs.existsSync(path.join(siteDir, 'blog', 'confirmed', 'source.md.ots')));
+      assert.ok(pendingHtml.includes('pending Bitcoin confirmation'));
+      assert.ok(!editedHtml.includes('/blog/edited/source.md.ots'));
+      assert.ok(!fs.existsSync(path.join(siteDir, 'blog', 'edited', 'source.md.ots')));
+
+      // Test timestampBlogPosts orchestration with mock ots runner
+      const calls = [];
+      const tsSummary = timestampBlogPosts({
+        rootDir: tmpDir,
+        execOts: (args) => {
+          calls.push(args);
+          if (args[0] === 'stamp') {
+            const targetBuf = fs.readFileSync(args[1]);
+            fs.writeFileSync(
+              `${args[1]}.ots`,
+              buildOts(
+                sha256Hex(targetBuf),
+                pendingAttestation('https://a.pool.opentimestamps.org')
+              )
+            );
+          } else if (args[0] === 'upgrade') {
+            fs.writeFileSync(`${args[1]}.bak`, Buffer.from('bak'));
+            const mdForOts = fs.readFileSync(args[1].replace(/\.ots$/, ''));
+            fs.writeFileSync(args[1], buildOts(sha256Hex(mdForOts), bitcoinAttestation(872400)));
+          }
+        },
+      });
+
+      assert.deepEqual(tsSummary.alreadyConfirmed, ['2026-11-20-confirmed.md']);
+      assert.deepEqual(tsSummary.upgraded, ['2026-11-21-pending.md']);
+      assert.deepEqual(tsSummary.stamped, ['2026-11-22-edited.md']);
+      assert.equal(fs.existsSync(`${pendingPath}.ots.bak`), false);
+      assert.equal(calls.length, 2);
+
+      // Missing blog directory returns empty summary
+      assert.deepEqual(timestampBlogPosts({ rootDir: path.join(tmpDir, 'missing') }), {
+        stamped: [],
+        upgraded: [],
+        stillPending: [],
+        alreadyConfirmed: [],
+      });
+
+      // Test archiveBlogPosts with mock fetch
+      assert.equal(
+        buildWaybackSaveUrl('https://guilhermevigneron.dev/blog/confirmed/'),
+        'https://web.archive.org/save/https://guilhermevigneron.dev/blog/confirmed/'
+      );
+      let reqCount = 0;
+      const archiveResults = await archiveBlogPosts({
+        rootDir: tmpDir,
+        resume,
+        accessKey: 'acc',
+        secretKey: 'sec',
+        fetchImpl: async (url, opts) => {
+          reqCount += 1;
+          assert.ok(url.startsWith('https://web.archive.org/save/'));
+          assert.equal(opts.headers.Authorization, 'LOW acc:sec');
+          if (reqCount === 1) {
+            return {
+              ok: true,
+              status: 200,
+              headers: new Headers({ 'content-location': '/web/20261130/https://example.dev' }),
+            };
+          }
+          if (reqCount === 2) {
+            return { ok: false, status: 503, headers: new Headers() };
+          }
+          throw new Error('network timeout');
+        },
+      });
+      assert.equal(archiveResults.length, 3);
+      assert.equal(archiveResults[0].ok, true);
+      assert.equal(
+        archiveResults[0].snapshotUrl,
+        'https://web.archive.org/web/20261130/https://example.dev'
+      );
+      assert.equal(archiveResults[1].ok, false);
+      assert.equal(archiveResults[1].status, 503);
+      assert.equal(archiveResults[2].ok, false);
+      assert.equal(archiveResults[2].error, 'network timeout');
     });
   });
 

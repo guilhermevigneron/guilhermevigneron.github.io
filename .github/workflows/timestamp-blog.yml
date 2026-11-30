@@ -1,0 +1,62 @@
+name: Timestamp Blog Posts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "content/blog/**/*.md"
+  schedule:
+    # Daily upgrade pass to anchor pending OpenTimestamps proofs into confirmed Bitcoin blocks
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: timestamp-blog-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  timestamp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".node-version"
+
+      - name: Install OpenTimestamps CLI
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/ots-venv"
+          "${RUNNER_TEMP}/ots-venv/bin/pip" install --quiet --no-cache-dir opentimestamps-client
+          echo "${RUNNER_TEMP}/ots-venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Stamp new posts and upgrade pending proofs
+        run: npm run blog:timestamp
+
+      - name: Commit updated .ots proofs and trigger Pages deploy
+        id: commit_ots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- "content/blog/*.ots" 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No OpenTimestamps proof changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(blog): update OpenTimestamps proofs"
+          git push origin HEAD:main
+          gh workflow run ci.yml --ref main -f deploy=true

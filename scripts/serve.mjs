@@ -13,6 +13,8 @@ const MIME_TYPES = {
   '.pdf': 'application/pdf',
   '.vcf': 'text/vcard; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.ots': 'application/octet-stream',
   '.xml': 'application/xml; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
