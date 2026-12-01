@@ -5,7 +5,7 @@
     "label": "Principal Technologist | Quality, DevOps & Developer Experience",
     "email": "contact@guilhermevigneron.dev",
     "url": "https://guilhermevigneron.dev",
-    "summary": "Principal Technologist with 18+ years of experience advancing software quality, engineering velocity, and developer experience. Grounded in quality engineering and automation, my work spans DevOps, software development, daily AI/LLM engineering workflows, and company-wide DX Snapshots that turn org-wide feedback into action.",
+    "summary": "Principal Technologist with 18+ years of experience advancing software quality, engineering velocity, and developer experience. Grounded in quality engineering and automation, I work across DevOps, software development, and daily AI/LLM workflows. I also run company-wide DX Snapshots that turn engineering feedback into action.",
     "location": {
       "city": "Austin",
       "region": "TX",
@@ -85,10 +85,10 @@
     {
       "name": "guilhermevigneron.dev",
       "subtitle": "Self-Verifying Portfolio, AI Eval Gate & Grounded Resume Search",
-      "description": "Zero-third-party static showcase driven by a single resume.json source of truth. Compiles fingerprinted bundles, Schema.org JSON-LD, llms.txt, vCard, Open Graph card, and A4 /resume.pdf, gated by HTML5 validation, Playwright mobile Web Vitals budgets, and 16-audit WCAG 2.1 AA Cypress + axe checks.",
+      "description": "Zero-third-party static portfolio built from a single resume.json source of truth. Compiles fingerprinted bundles, Schema.org JSON-LD, llms.txt, vCard, an Open Graph card, and an A4 /resume.pdf. Every build is gated by HTML5 validation, Playwright mobile Web Vitals budgets, and 16-audit WCAG 2.1 AA Cypress + axe checks.",
       "highlights": [
         "Enforces strict default-src 'self' CSP with SHA-256 asset fingerprinting, subsetted Geist fonts, and responsive AVIF/WebP imagery.",
-        "Publishes live CI telemetry and deterministic AI retrieval & groundedness benchmarks to /quality/ and /quality/report.json alongside client-side command-menu resume search and weekly production smoke checks."
+        "Publishes live CI telemetry and deterministic AI retrieval & groundedness benchmarks to /quality/ and /quality/report.json, alongside client-side command-menu search and weekly production smoke checks."
       ],
       "keywords": [
         "Node.js",
@@ -117,7 +117,7 @@
     {
       "name": "CI Flaky Test Triage & Failure Clustering Engine",
       "subtitle": "Multi-Framework Failure Classifier & PR Quality Gate",
-      "description": "Deterministic failure-log clustering and root-cause triage harness for NUnit, Playwright, and Cypress + axe test suites. Normalizes volatile stack-trace noise into canonical signatures and separates transient infrastructure flakes from PR-blocking regressions with zero false suppressions.",
+      "description": "Deterministic failure-log clustering and root-cause triage harness for NUnit, Playwright, and Cypress + axe suites. Normalizes volatile stack-trace noise into canonical signatures. Separates transient infrastructure flakes from PR-blocking regressions with zero false suppressions.",
       "highlights": [
         "Deduplicates multi-shard failure traces by stripping volatile timestamps, session UUIDs, hex addresses, and ephemeral ports before root-cause classification.",
         "Enforces a zero-false-suppression safety invariant on every build and publishes live triage benchmarks to /quality/ and /quality/report.json."

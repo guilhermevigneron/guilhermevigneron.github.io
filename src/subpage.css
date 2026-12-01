@@ -259,7 +259,7 @@ html.dark {
 
 .gate-summary {
   margin-top: 0.5rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.6;
   color: var(--body);
 }
@@ -307,7 +307,8 @@ html.dark {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
   color: var(--body);
   overflow-wrap: anywhere;
 }
@@ -363,8 +364,8 @@ html.dark {
 }
 
 .arch-desc {
-  font-size: 0.75rem;
-  line-height: 1.5;
+  font-size: 0.8125rem;
+  line-height: 1.6;
   color: var(--body);
 }
 
