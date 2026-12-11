@@ -518,14 +518,14 @@ describe('Theme Toggle & Persistence', () => {
       .should('have.attr', 'aria-pressed', 'true')
       .and('have.attr', 'aria-label', 'Switch to light theme');
     cy.get('meta[name="theme-color"]').each(($meta) => {
-      expect($meta.attr('content')).to.eq('#0d0c0a');
+      expect($meta.attr('content')).to.eq('#0d0f12');
     });
     cy.window().its('localStorage').invoke('getItem', 'theme').should('eq', 'dark');
 
     cy.reload();
     cy.get('html').should('have.class', 'dark');
     cy.get('meta[name="theme-color"]').each(($meta) => {
-      expect($meta.attr('content')).to.eq('#0d0c0a');
+      expect($meta.attr('content')).to.eq('#0d0f12');
     });
 
     cy.get('#theme-toggle').click();
@@ -1600,7 +1600,7 @@ describe('WebMCP Imperative Tooling (document.modelContext)', () => {
     cy.get('html').should('have.class', 'dark');
     cy.get('#theme-toggle').should('have.attr', 'aria-pressed', 'true');
     cy.get('meta[name="theme-color"]').each(($meta) => {
-      expect($meta.attr('content')).to.eq('#0d0c0a');
+      expect($meta.attr('content')).to.eq('#0d0f12');
     });
     cy.window().its('localStorage').invoke('getItem', 'theme').should('eq', 'dark');
     cy.then(async () => {

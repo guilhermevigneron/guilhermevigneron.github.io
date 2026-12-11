@@ -74,6 +74,9 @@ html.dark {
 }
 
 .subpage-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
   font-family: var(--font-pixel);
   font-size: 1rem;
   font-weight: 500;

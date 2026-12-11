@@ -61,6 +61,7 @@ export const ICONS = {
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>',
   arrowRight:
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>',
+  logo: '<img class="brand-logo" src="/assets/logo.svg" alt="" width="30" height="18">',
 };
 
 export const UNHASHED_ASSET_URLS = {
@@ -210,7 +211,7 @@ export function renderSubpageLayout({
         <div class="cv-shell">
             <header class="subpage-nav">
                 <div>
-                    <a href="/" class="subpage-brand">${escapeHtml(ownerName)}</a>${subtitleHtml ? `\n                    ${subtitleHtml}` : ''}
+                    <a href="/" class="subpage-brand">${ICONS.logo}<span>${escapeHtml(ownerName)}</span></a>${subtitleHtml ? `\n                    ${subtitleHtml}` : ''}
                 </div>
                 <div class="subpage-nav-actions">
                     ${navLinksHtml}<button id="theme-toggle" type="button" class="icon-btn" aria-label="Switch to dark theme" aria-pressed="false">

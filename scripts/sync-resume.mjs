@@ -551,6 +551,30 @@ ${eduHtml}
                     </p>`
     : '';
 
+  const tocItems = [
+    data.basics?.summary ? { href: '#about', label: 'Summary' } : null,
+    workHtml ? { href: '#experience', label: 'Experience' } : null,
+    projectsHtml ? { href: '#projects', label: 'Projects' } : null,
+    skillsItems ? { href: '#skills', label: 'Skills' } : null,
+    pubHtml || awardHtml ? { href: '#publications', label: 'Publications' } : null,
+    eduHtml ? { href: '#education', label: 'Education' } : null,
+    languagesText ? { href: '#languages', label: 'Languages' } : null,
+  ].filter(Boolean);
+
+  const tocHtml = tocItems
+    .map(
+      (item) =>
+        `                            <li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`
+    )
+    .join('\n');
+
+  const railHtml = `            <nav class="cv-rail no-print" aria-label="Sections">
+                <p class="rail-h">Tree</p>
+                <ul class="rail-ul">
+${tocHtml}
+                </ul>
+            </nav>`;
+
   return `            <header class="cv-header animate-fade-in">
                 <div class="header-info">
                     <h1 class="cv-name" id="resume-name">${escapeHtml(data.basics.name)}</h1>
@@ -584,7 +608,28 @@ ${headerSocialItems}
                 </div>
             </header>
 
-${sections}`;
+            <div class="cv-grid">
+${railHtml}
+                <div class="cv-col">
+${sections}
+                </div>
+            </div>`;
+}
+
+function buildSiteNavHtml(data, endpoints) {
+  const shortName = data.meta?.shortName || data.basics.name;
+  return `<nav class="site-nav no-print" aria-label="Site">
+        <div class="sn-in">
+            <a href="/" class="site-brand">${ICONS.logo}${escapeHtml(shortName)}</a>
+            <div class="sn-links">
+                <a href="/" aria-current="page">Portfolio</a>
+                <a href="${escapeHtml(endpoints.blogPath)}">Blog</a>
+                <a href="${escapeHtml(endpoints.architecturePath)}">Architecture</a>
+                <a href="${escapeHtml(endpoints.qualityPath)}">Quality</a>
+            </div>
+            <a href="${escapeHtml(endpoints.resumePdfPath)}" class="sn-cta">Resume PDF</a>
+        </div>
+    </nav>`;
 }
 
 function resolveTemplatePath(rootDir) {
@@ -633,6 +678,7 @@ export function buildIndexHtml(
     '{{HEAD_LINKS}}': headLinks,
     '{{JSONLD}}': jsonLdBlock,
     '{{SKIP_LINK_HREF}}': escapeHtml(skipLinkHref),
+    '{{SITE_NAV}}': buildSiteNavHtml(data, endpoints),
     '{{CV_CONTENT}}': buildCvContentHtml(data),
     '{{COPYRIGHT}}': `<span>&copy; ${escapeHtml(String(year))} ${escapeHtml(data.basics.name)}</span>`,
     '{{FOOTER_LINKS}}': renderFooterLinks(footerLinks),

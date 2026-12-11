@@ -1,14 +1,25 @@
 .blog-list {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  border-top: 1px solid var(--rule);
 }
 
 .blog-card {
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 1.25rem 0.75rem;
   background-color: var(--bg);
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease;
+}
+
+.blog-list:hover .blog-card {
+  opacity: 0.45;
+}
+
+.blog-list .blog-card:hover {
+  opacity: 1;
+  background-color: var(--wash);
 }
 
 .blog-meta {
@@ -17,6 +28,8 @@
   align-items: center;
   gap: 0.375rem;
   font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   color: var(--faint);
 }
 
@@ -35,7 +48,7 @@
 .blog-summary {
   margin-top: 0.5rem;
   font-size: 0.875rem;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--body);
 }
 
@@ -51,12 +64,12 @@
   font-size: 0.75rem;
   color: var(--body);
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  background-color: var(--wash);
   padding: 0.125rem 0.5rem;
 }
 
 .blog-post-header {
-  padding-bottom: 1.25rem;
+  padding-bottom: 1.5rem;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -75,24 +88,33 @@
 .prose h2,
 .prose h3,
 .prose h4 {
-  margin-top: 0.875rem;
+  margin-top: 1.25rem;
   font-family: var(--font-mono);
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--ink);
 }
 
 .prose h2 {
-  font-size: 1.1875rem;
+  font-size: 0.875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .prose h3 {
-  font-size: 1.0625rem;
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
 }
 
 .prose a {
   color: var(--ink);
   text-decoration: underline;
+  text-decoration-color: var(--border-ui);
+  text-underline-offset: 0.22em;
+}
+
+.prose a:hover {
+  text-decoration-color: transparent;
 }
 
 .prose ul,
@@ -106,17 +128,16 @@
 .prose code {
   font-family: var(--font-mono);
   font-size: 0.875em;
-  padding: 0.125rem 0.3125rem;
-  border-radius: var(--radius);
+  padding: 0.08em 0.32em;
+  border: 1px solid var(--rule);
   background-color: var(--wash);
   color: var(--ink);
 }
 
 .prose pre {
   overflow-x: auto;
-  padding: 0.875rem 1rem;
+  padding: 1rem 1.125rem;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
   background-color: var(--wash);
   font-family: var(--font-mono);
   font-size: 0.8125rem;

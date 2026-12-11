@@ -1484,7 +1484,7 @@ describe('theme-init graceful degradation', () => {
           },
         },
         {
-          content: '#0d0c0a',
+          content: '#0d0f12',
           setAttribute(_k, v) {
             this.content = v;
           },
@@ -1537,7 +1537,7 @@ describe('theme-init graceful degradation', () => {
     assert.ok(!darkFallback.classes.has('light'));
     assert.deepEqual(
       darkFallback.metas.map((m) => m.content),
-      ['#0d0c0a', '#0d0c0a']
+      ['#0d0f12', '#0d0f12']
     );
   });
 });

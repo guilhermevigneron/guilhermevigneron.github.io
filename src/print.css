@@ -27,6 +27,16 @@
 
   .cv-header {
     display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .cv-grid {
+    display: block;
+  }
+
+  .cv-col {
+    gap: 0.625rem;
   }
 
   .header-info {
@@ -74,6 +84,9 @@
     color: var(--ink);
   }
 
+  .site-nav,
+  .cv-rail,
+  .footer-dots,
   .header-actions,
   .avatar-picture,
   .icon-pin,
